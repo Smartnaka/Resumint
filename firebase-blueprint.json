@@ -1,0 +1,360 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile storing private career preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Verified account email"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "User full name"
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional profile photo URL"
+        },
+        "targetRole": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Primary role target"
+        },
+        "experienceLevel": {
+          "type": "string",
+          "enum": ["student", "graduate", "entry", "mid", "senior", "executive", "career_switch"],
+          "description": "Career stage"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "targetRole", "experienceLevel", "createdAt", "updatedAt"]
+    },
+    "Resume": {
+      "title": "Resume",
+      "description": "User-owned structured resume document with layout customization and section content.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "templateId": {
+          "type": "string",
+          "enum": ["modern", "corporate", "minimalist", "executive", "technical", "graduate"]
+        },
+        "targetRole": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "isTailored": {
+          "type": "boolean"
+        },
+        "parentResumeId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "tailoredForCompany": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "completionScore": {
+          "type": "number"
+        },
+        "personal": {
+          "type": "object",
+          "description": "Contact and personal header information"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "sectionOrder": {
+          "type": "array"
+        },
+        "hiddenSections": {
+          "type": "array"
+        },
+        "style": {
+          "type": "object"
+        },
+        "experiences": {
+          "type": "array"
+        },
+        "education": {
+          "type": "array"
+        },
+        "skills": {
+          "type": "array"
+        },
+        "projects": {
+          "type": "array"
+        },
+        "certifications": {
+          "type": "array"
+        },
+        "awards": {
+          "type": "array"
+        },
+        "languages": {
+          "type": "array"
+        },
+        "volunteer": {
+          "type": "array"
+        },
+        "customSections": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "templateId",
+        "targetRole",
+        "isTailored",
+        "completionScore",
+        "personal",
+        "summary",
+        "sectionOrder",
+        "hiddenSections",
+        "style",
+        "experiences",
+        "education",
+        "skills",
+        "projects",
+        "certifications",
+        "awards",
+        "languages",
+        "volunteer",
+        "customSections",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ResumeVersion": {
+      "title": "ResumeVersion",
+      "description": "Saved snapshot of a resume for rollback and history.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resumeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "templateId": {
+          "type": "string",
+          "enum": ["modern", "corporate", "minimalist", "executive", "technical", "graduate"]
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "completionScore": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "resumeId", "label", "templateId", "summary", "completionScore", "createdAt"]
+    },
+    "AtsReport": {
+      "title": "AtsReport",
+      "description": "Stored ATS resume check report for a user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resumeTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "overallScore": {
+          "type": "number"
+        },
+        "summaryNote": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "formattingIssues": {
+          "type": "array"
+        },
+        "missingSections": {
+          "type": "array"
+        },
+        "keywordSuggestions": {
+          "type": "array"
+        },
+        "recommendations": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "resumeTitle",
+        "overallScore",
+        "summaryNote",
+        "formattingIssues",
+        "missingSections",
+        "keywordSuggestions",
+        "recommendations",
+        "createdAt"
+      ]
+    },
+    "JobAnalysis": {
+      "title": "JobAnalysis",
+      "description": "Saved job description comparison report linked to a resume.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resumeId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "jobTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "company": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "matchScore": {
+          "type": "number"
+        },
+        "presentSkills": {
+          "type": "array"
+        },
+        "missingKeywords": {
+          "type": "array"
+        },
+        "relevantExperience": {
+          "type": "array"
+        },
+        "suggestedImprovements": {
+          "type": "array"
+        },
+        "recommendedSummary": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "resumeId",
+        "jobTitle",
+        "company",
+        "matchScore",
+        "presentSkills",
+        "missingKeywords",
+        "relevantExperience",
+        "suggestedImprovements",
+        "recommendedSummary",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile containing PII, strictly owner-only."
+    },
+    "/resumes/{resumeId}": {
+      "schema": { "$ref": "#/entities/Resume" },
+      "description": "User resumes containing full structured sections and layout settings."
+    },
+    "/resumes/{resumeId}/versions/{versionId}": {
+      "schema": { "$ref": "#/entities/ResumeVersion" },
+      "description": "Saved version history summaries for a parent resume."
+    },
+    "/atsReports/{reportId}": {
+      "schema": { "$ref": "#/entities/AtsReport" },
+      "description": "Saved ATS compatibility diagnostic reports."
+    },
+    "/jobAnalyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/JobAnalysis" },
+      "description": "Saved job description comparison reports."
+    }
+  }
+}

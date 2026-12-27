@@ -1,0 +1,6 @@
+{
+  "name": "Resumint",
+  "description": "Build professional, ATS-friendly resumes with real-time editing, six distinct templates, AI writing assistance, ATS diagnostics, and job description tailoring.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
