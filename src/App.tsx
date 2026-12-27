@@ -96,22 +96,32 @@ function ResumintRouter() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  const refreshResumes = useCallback(async () => {
+  const refreshResumes = useCallback(async (silent = false) => {
     if (!user) {
       setResumes([]);
       return;
     }
-    setResumesLoading(true);
-    setResumesError('');
+    if (!silent) {
+      setResumesLoading(true);
+      setResumesError('');
+    }
     try {
       const list = await listUserResumes(user.uid);
       setResumes(list);
     } catch {
-      setResumesError('Could not load your resumes right now. Please refresh.');
+      if (!silent) {
+        setResumesError('Could not load your resumes right now. Please refresh.');
+      }
     } finally {
-      setResumesLoading(false);
+      if (!silent) {
+        setResumesLoading(false);
+      }
     }
   }, [user]);
+
+  const handleResumesChanged = useCallback(() => {
+    void refreshResumes(true);
+  }, [refreshResumes]);
 
   useEffect(() => {
     if (authReady && user) {
@@ -155,7 +165,7 @@ function ResumintRouter() {
         resumeId={route.resumeId}
         initialResume={newlyCreated && newlyCreated.id === route.resumeId ? newlyCreated : null}
         navigate={navigate}
-        onResumesChanged={() => void refreshResumes()}
+        onResumesChanged={handleResumesChanged}
       />
     );
   }

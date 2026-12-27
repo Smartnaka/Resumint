@@ -262,21 +262,20 @@ service cloud.firestore {
 
       allow update: if isEmailVerified()
         && isValidId(resumeId)
+        && resource != null
         && isValidResume(incoming())
         && existing().ownerId == request.auth.uid
         && incoming().id == existing().id
         && incoming().ownerId == existing().ownerId
-        && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && (
-          incoming().diff(existing()).affectedKeys().hasOnly([
-            'title', 'templateId', 'targetRole', 'isTailored', 'parentResumeId',
-            'tailoredForCompany', 'completionScore', 'personal', 'summary',
-            'sectionOrder', 'hiddenSections', 'style', 'experiences', 'education',
-            'skills', 'projects', 'certifications', 'awards', 'languages',
-            'volunteer', 'customSections', 'updatedAt'
-          ])
-        );
+        && !incoming().diff(existing()).affectedKeys().hasAny(['id', 'ownerId', 'createdAt'])
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'templateId', 'targetRole', 'isTailored', 'parentResumeId',
+          'tailoredForCompany', 'completionScore', 'personal', 'summary',
+          'sectionOrder', 'hiddenSections', 'style', 'experiences', 'education',
+          'skills', 'projects', 'certifications', 'awards', 'languages',
+          'volunteer', 'customSections', 'updatedAt'
+        ]);
 
       allow delete: if isEmailVerified()
         && isValidId(resumeId)

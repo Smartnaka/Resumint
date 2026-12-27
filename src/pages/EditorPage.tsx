@@ -12,7 +12,11 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { ResumeDocument, AppRoute } from '../types/resume';
-import { calculateCompletionScore, serializeResumeToText } from '../lib/resumeUtils';
+import {
+  calculateCompletionScore,
+  serializeResumeToText,
+  stableResumeSignature,
+} from '../lib/resumeUtils';
 import { getResumeById, saveResume, saveResumeVersion } from '../lib/firestoreService';
 import { exportResumeToPdf, exportResumeToDocx, triggerPrintPdf } from '../lib/exportResume';
 import { requestAiWriting, type WritingMode } from '../lib/aiClient';
@@ -69,6 +73,8 @@ export function EditorPage({
   const saveTimerRef = useRef<number | null>(null);
   const lastSavedRef = useRef<string>('');
   const latestResumeRef = useRef<ResumeDocument | null>(resume);
+  const saveInFlightRef = useRef<Promise<void> | null>(null);
+  const saveErrorShownRef = useRef<boolean>(false);
 
   useEffect(() => {
     latestResumeRef.current = resume;
@@ -77,7 +83,8 @@ export function EditorPage({
   useEffect(() => {
     if (initialResume && initialResume.id === resumeId) {
       setResume(initialResume);
-      lastSavedRef.current = JSON.stringify(initialResume);
+      latestResumeRef.current = initialResume;
+      lastSavedRef.current = stableResumeSignature(initialResume);
       setLoading(false);
       return;
     }
@@ -92,7 +99,8 @@ export function EditorPage({
           return;
         }
         setResume(doc);
-        lastSavedRef.current = JSON.stringify(doc);
+        latestResumeRef.current = doc;
+        lastSavedRef.current = stableResumeSignature(doc);
       })
       .catch(() => {
         if (mounted) showToast('Could not load resume.', 'error');
@@ -108,22 +116,45 @@ export function EditorPage({
   const flushSave = useCallback(
     async (docToSave: ResumeDocument) => {
       if (!user) return;
-      const serialized = JSON.stringify(docToSave);
+      if (saveInFlightRef.current) {
+        await saveInFlightRef.current;
+      }
+      const target = latestResumeRef.current || docToSave;
+      const serialized = stableResumeSignature(target);
       if (serialized === lastSavedRef.current) {
         setSaveState('saved');
         return;
       }
       setSaveState('saving');
+      const task = (async () => {
+        try {
+          await saveResume(target, user.uid);
+          lastSavedRef.current = serialized;
+          saveErrorShownRef.current = false;
+          setSaveState('saved');
+          onResumesChanged();
+        } catch (err) {
+          setSaveState('error');
+          if (!saveErrorShownRef.current) {
+            saveErrorShownRef.current = true;
+            const raw = err instanceof Error ? err.message : '';
+            const msg = raw.includes('Missing or insufficient permissions')
+              ? 'Could not save changes due to a permissions error. Please refresh and sign in again.'
+              : 'Could not save changes. Please check your connection and try again.';
+            showToast(msg, 'error');
+          }
+        }
+      })();
+      saveInFlightRef.current = task;
       try {
-        await saveResume(docToSave, user.uid);
-        lastSavedRef.current = serialized;
-        setSaveState('saved');
-        onResumesChanged();
-      } catch {
-        setSaveState('error');
+        await task;
+      } finally {
+        if (saveInFlightRef.current === task) {
+          saveInFlightRef.current = null;
+        }
       }
     },
-    [user, onResumesChanged]
+    [user, onResumesChanged, showToast]
   );
 
   // Debounced autosave (>= 1.5s to stay quota-efficient)
@@ -146,18 +177,18 @@ export function EditorPage({
 
   const updateResume = useCallback(
     (updater: (prev: ResumeDocument) => ResumeDocument) => {
-      setResume((prev) => {
-        if (!prev) return prev;
-        const nextRaw = updater(prev);
-        const next: ResumeDocument = {
-          ...nextRaw,
-          completionScore: calculateCompletionScore(nextRaw),
-        };
-        setPast((p) => [...p.slice(-29), prev]);
-        setFuture([]);
-        scheduleAutosave(next);
-        return next;
-      });
+      const prev = latestResumeRef.current;
+      if (!prev) return;
+      const nextRaw = updater(prev);
+      const next: ResumeDocument = {
+        ...nextRaw,
+        completionScore: calculateCompletionScore(nextRaw),
+      };
+      latestResumeRef.current = next;
+      setResume(next);
+      setPast((p) => [...p.slice(-29), prev]);
+      setFuture([]);
+      scheduleAutosave(next);
     },
     [scheduleAutosave]
   );
@@ -165,6 +196,7 @@ export function EditorPage({
   const handleUndo = () => {
     if (past.length === 0 || !resume) return;
     const previous = past[past.length - 1];
+    latestResumeRef.current = previous;
     setPast((p) => p.slice(0, -1));
     setFuture((f) => [resume, ...f.slice(0, 29)]);
     setResume(previous);
@@ -174,6 +206,7 @@ export function EditorPage({
   const handleRedo = () => {
     if (future.length === 0 || !resume) return;
     const next = future[0];
+    latestResumeRef.current = next;
     setFuture((f) => f.slice(1));
     setPast((p) => [...p.slice(-29), resume]);
     setResume(next);

@@ -445,61 +445,99 @@ export function sanitizeUrl(raw: string): string {
   return `https://${trimmed}`;
 }
 
+const VALID_TEMPLATE_IDS = new Set<TemplateId>([
+  'modern',
+  'corporate',
+  'minimalist',
+  'executive',
+  'technical',
+  'graduate',
+]);
+
 export function sanitizeResumePayload(r: ResumeDocument, ownerId: string): ResumeDocument {
-  const clamp = (val: string | undefined, max: number) => (val || '').slice(0, max);
-  const hexOr = (val: string | undefined, fallback: string) =>
-    val && /^#[0-9a-fA-F]{6}$/.test(val) ? val : fallback;
+  const clamp = (val: unknown, max: number) =>
+    (typeof val === 'string' ? val : '').slice(0, max);
+  const clampNum = (val: unknown, min: number, max: number, fallback: number) => {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+  };
+  const hexOr = (val: unknown, fallback: string) =>
+    typeof val === 'string' && /^#[0-9a-fA-F]{6}$/.test(val) ? val : fallback;
+  const cleanMapList = <T>(arr: unknown, max: number): T[] => {
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .slice(0, max)
+      .filter((item): item is T => Boolean(item) && typeof item === 'object' && !Array.isArray(item))
+      .map((item) => JSON.parse(JSON.stringify(item)) as T);
+  };
+  const cleanStringList = (arr: unknown, max: number): string[] => {
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .slice(0, max)
+      .filter((item): item is string => typeof item === 'string')
+      .map((item) => item.slice(0, 120));
+  };
+
+  const personal = r.personal && typeof r.personal === 'object' ? r.personal : ({} as ResumeDocument['personal']);
+  const style = r.style && typeof r.style === 'object' ? r.style : ({} as ResumeDocument['style']);
+  const templateId: TemplateId = VALID_TEMPLATE_IDS.has(r.templateId) ? r.templateId : 'modern';
 
   const cleaned: ResumeDocument = {
-    id: r.id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128) || createId('res'),
+    id: clamp(r.id, 128).replace(/[^a-zA-Z0-9_-]/g, '') || createId('res'),
     ownerId,
-    title: clamp(r.title.trim() || 'Untitled Resume', 120),
-    templateId: r.templateId,
+    title: clamp((typeof r.title === 'string' ? r.title.trim() : '') || 'Untitled Resume', 120),
+    templateId,
     targetRole: clamp(r.targetRole, 120),
     isTailored: Boolean(r.isTailored),
     parentResumeId: clamp(r.parentResumeId, 128),
     tailoredForCompany: clamp(r.tailoredForCompany, 120),
     completionScore: 0,
     personal: {
-      fullName: clamp(r.personal.fullName, 120),
-      headline: clamp(r.personal.headline, 180),
-      email: clamp(r.personal.email, 254),
-      phone: clamp(r.personal.phone, 50),
-      location: clamp(r.personal.location, 140),
-      website: clamp(r.personal.website, 300),
-      linkedin: clamp(r.personal.linkedin, 300),
-      github: clamp(r.personal.github, 300),
-      portfolio: clamp(r.personal.portfolio, 300),
+      fullName: clamp(personal.fullName, 120),
+      headline: clamp(personal.headline, 180),
+      email: clamp(personal.email, 254),
+      phone: clamp(personal.phone, 50),
+      location: clamp(personal.location, 140),
+      website: clamp(personal.website, 300),
+      linkedin: clamp(personal.linkedin, 300),
+      github: clamp(personal.github, 300),
+      portfolio: clamp(personal.portfolio, 300),
     },
     summary: clamp(r.summary, 4000),
-    sectionOrder: r.sectionOrder.slice(0, 25).map((s) => clamp(s, 120)),
-    hiddenSections: r.hiddenSections.slice(0, 25).map((s) => clamp(s, 120)),
+    sectionOrder: cleanStringList(r.sectionOrder, 25),
+    hiddenSections: cleanStringList(r.hiddenSections, 25),
     style: {
-      fontFamily: clamp(r.style.fontFamily || 'DM Sans', 60),
-      fontSize: Math.min(14, Math.max(8, Number(r.style.fontSize) || 10)),
-      primaryColor: hexOr(r.style.primaryColor, '#1E3A8A'),
-      textColor: hexOr(r.style.textColor, '#1E293B'),
-      lineHeight: Math.min(2, Math.max(1.1, Number(r.style.lineHeight) || 1.45)),
-      marginMm: Math.min(28, Math.max(8, Number(r.style.marginMm) || 16)),
-      sectionSpacing: Math.min(28, Math.max(6, Number(r.style.sectionSpacing) || 16)),
-      pageSize: r.style.pageSize === 'letter' ? 'letter' : 'a4',
+      fontFamily: clamp((typeof style.fontFamily === 'string' ? style.fontFamily.trim() : '') || 'DM Sans', 60),
+      fontSize: clampNum(style.fontSize, 8, 14, 10),
+      primaryColor: hexOr(style.primaryColor, '#1E3A8A'),
+      textColor: hexOr(style.textColor, '#1E293B'),
+      lineHeight: clampNum(style.lineHeight, 1.1, 2, 1.45),
+      marginMm: clampNum(style.marginMm, 8, 28, 16),
+      sectionSpacing: clampNum(style.sectionSpacing, 6, 28, 16),
+      pageSize: style.pageSize === 'letter' ? 'letter' : 'a4',
       layoutMode:
-        r.style.layoutMode === 'sidebar' || r.style.layoutMode === 'compact'
-          ? r.style.layoutMode
+        style.layoutMode === 'sidebar' || style.layoutMode === 'compact'
+          ? style.layoutMode
           : 'single',
     },
-    experiences: r.experiences.slice(0, 25),
-    education: r.education.slice(0, 15),
-    skills: r.skills.slice(0, 60),
-    projects: r.projects.slice(0, 20),
-    certifications: r.certifications.slice(0, 20),
-    awards: r.awards.slice(0, 20),
-    languages: r.languages.slice(0, 20),
-    volunteer: r.volunteer.slice(0, 20),
-    customSections: r.customSections.slice(0, 10),
+    experiences: cleanMapList(r.experiences, 25),
+    education: cleanMapList(r.education, 15),
+    skills: cleanMapList(r.skills, 60),
+    projects: cleanMapList(r.projects, 20),
+    certifications: cleanMapList(r.certifications, 20),
+    awards: cleanMapList(r.awards, 20),
+    languages: cleanMapList(r.languages, 20),
+    volunteer: cleanMapList(r.volunteer, 20),
+    customSections: cleanMapList(r.customSections, 10),
   };
   cleaned.completionScore = calculateCompletionScore(cleaned);
   return cleaned;
+}
+
+export function stableResumeSignature(r: ResumeDocument): string {
+  const { createdAt: _createdAt, updatedAt: _updatedAt, ...rest } = r;
+  return JSON.stringify(rest);
 }
 
 export function formatRelativeDate(ts: unknown): string {
