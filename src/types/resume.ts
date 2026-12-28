@@ -232,4 +232,5 @@ export type AppRoute =
   | { name: 'ats' }
   | { name: 'job-analyzer' }
   | { name: 'ai-assistant' }
-  | { name: 'settings' };
+  | { name: 'settings' }
+  | { name: 'not-found'; path: string };

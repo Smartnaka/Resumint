@@ -645,9 +645,26 @@ async function startServer(): Promise<void> {
   } else {
     const distPath = path.resolve(__dirname, 'dist');
     if (fs.existsSync(distPath)) {
-      app.use(express.static(distPath));
+      const indexFile = path.join(distPath, 'index.html');
+      const rawAppUrl = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+      let appOrigin = '';
+      if (rawAppUrl) {
+        try {
+          appOrigin = new URL(rawAppUrl).origin;
+        } catch {
+          appOrigin = '';
+        }
+      }
+      app.use(express.static(distPath, { index: false }));
       app.get('*', (_req, res) => {
-        res.sendFile(path.join(distPath, 'index.html'));
+        if (appOrigin && fs.existsSync(indexFile)) {
+          const html = fs
+            .readFileSync(indexFile, 'utf8')
+            .replaceAll('content="/og-image.jpg"', `content="${appOrigin}/og-image.jpg"`);
+          res.type('html').send(html);
+          return;
+        }
+        res.sendFile(indexFile);
       });
     }
   }

@@ -22,7 +22,9 @@ import { AtsCheckerPage } from './pages/AtsCheckerPage';
 import { JobAnalyzerPage } from './pages/JobAnalyzerPage';
 import { AiAssistantPage } from './pages/AiAssistantPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 import { listUserResumes } from './lib/firestoreService';
+import { applyRouteSeo } from './lib/seo';
 
 function parsePathToRoute(pathname: string): AppRoute {
   const clean = pathname.replace(/\/+$/, '') || '/';
@@ -42,7 +44,7 @@ function parsePathToRoute(pathname: string): AppRoute {
   if (editMatch) return { name: 'editor', resumeId: editMatch[1] };
   const prevMatch = clean.match(/^\/preview\/([a-zA-Z0-9_-]+)$/);
   if (prevMatch) return { name: 'preview', resumeId: prevMatch[1] };
-  return { name: 'landing' };
+  return { name: 'not-found', path: pathname || '/' };
 }
 
 function routeToPath(route: AppRoute): string {
@@ -53,6 +55,8 @@ function routeToPath(route: AppRoute): string {
       return `/editor/${route.resumeId}`;
     case 'preview':
       return `/preview/${route.resumeId}`;
+    case 'not-found':
+      return route.path || '/';
     default:
       return `/${route.name}`;
   }
@@ -95,6 +99,19 @@ function ResumintRouter() {
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
+
+  // Keep page <title>, meta description, OpenGraph, Twitter, canonical, and robots synced per route
+  useEffect(() => {
+    let resumeTitle: string | undefined;
+    if (route.name === 'editor' || route.name === 'preview') {
+      const matched =
+        (newlyCreated && newlyCreated.id === route.resumeId ? newlyCreated : null) ||
+        resumes.find((r) => r.id === route.resumeId) ||
+        null;
+      resumeTitle = matched?.title;
+    }
+    applyRouteSeo(route, { resumeTitle });
+  }, [route, resumes, newlyCreated]);
 
   const refreshResumes = useCallback(async (silent = false) => {
     if (!user) {
@@ -172,6 +189,16 @@ function ResumintRouter() {
 
   if (user && route.name === 'preview') {
     return <PreviewPage resumeId={route.resumeId} navigate={navigate} />;
+  }
+
+  // Custom 404 Route
+  if (route.name === 'not-found') {
+    return (
+      <>
+        <PublicHeader route={route} navigate={navigate} />
+        <NotFoundPage missingPath={route.path} navigate={navigate} />
+      </>
+    );
   }
 
   // Public Pages
