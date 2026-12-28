@@ -3,5 +3,3 @@ Allow: /
 
 User-agent: Twitterbot
 Allow: /
-
-Sitemap: https://resumint.cv/sitemap.xml
