@@ -119,25 +119,8 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidResume(data) {
-      return data.keys().hasAll([
-          'id', 'ownerId', 'title', 'templateId', 'targetRole', 'isTailored',
-          'parentResumeId', 'tailoredForCompany', 'completionScore',
-          'personal', 'summary', 'sectionOrder', 'hiddenSections', 'style',
-          'experiences', 'education', 'skills', 'projects', 'certifications',
-          'awards', 'languages', 'volunteer', 'customSections',
-          'createdAt', 'updatedAt'
-        ])
-        && data.keys().hasOnly([
-          'id', 'ownerId', 'title', 'templateId', 'targetRole', 'isTailored',
-          'parentResumeId', 'tailoredForCompany', 'completionScore',
-          'personal', 'summary', 'sectionOrder', 'hiddenSections', 'style',
-          'experiences', 'education', 'skills', 'projects', 'certifications',
-          'awards', 'languages', 'volunteer', 'customSections',
-          'createdAt', 'updatedAt'
-        ])
-        && isValidId(data.id)
-        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+    function isValidResumeMutable(data) {
+      return data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
         && isValidTemplate(data.templateId)
         && isValidOptionalString(data.targetRole, 120)
@@ -159,8 +142,29 @@ service cloud.firestore {
         && isValidMapList(data.languages, 20)
         && isValidMapList(data.volunteer, 20)
         && isValidMapList(data.customSections, 10)
-        && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidResume(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'templateId', 'targetRole', 'isTailored',
+          'parentResumeId', 'tailoredForCompany', 'completionScore',
+          'personal', 'summary', 'sectionOrder', 'hiddenSections', 'style',
+          'experiences', 'education', 'skills', 'projects', 'certifications',
+          'awards', 'languages', 'volunteer', 'customSections',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'templateId', 'targetRole', 'isTailored',
+          'parentResumeId', 'tailoredForCompany', 'completionScore',
+          'personal', 'summary', 'sectionOrder', 'hiddenSections', 'style',
+          'experiences', 'education', 'skills', 'projects', 'certifications',
+          'awards', 'languages', 'volunteer', 'customSections',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.createdAt is timestamp
+        && isValidResumeMutable(data);
     }
 
     function isValidResumeVersion(data, resumeId) {
@@ -248,7 +252,7 @@ service cloud.firestore {
     match /resumes/{resumeId} {
       allow get: if isSignedIn()
         && isValidId(resumeId)
-        && existing().ownerId == request.auth.uid;
+        && (resource == null || existing().ownerId == request.auth.uid);
 
       allow list: if isSignedIn()
         && existing().ownerId == request.auth.uid;
@@ -263,9 +267,8 @@ service cloud.firestore {
       allow update: if isEmailVerified()
         && isValidId(resumeId)
         && resource != null
-        && isValidResume(incoming())
+        && isValidResumeMutable(incoming())
         && existing().ownerId == request.auth.uid
-        && incoming().id == existing().id
         && incoming().ownerId == existing().ownerId
         && incoming().updatedAt == request.time
         && !incoming().diff(existing()).affectedKeys().hasAny(['id', 'ownerId', 'createdAt'])

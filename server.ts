@@ -618,8 +618,28 @@ async function startServer(): Promise<void> {
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false, ws: false },
       appType: 'spa',
+    });
+    // Vite 8 injects /@vite/client and unconditionally attempts a WebSocket
+    // connection to port 24678 even when hmr/ws are false in middlewareMode.
+    // Keep client helpers (updateStyle, createHotContext) intact while skipping connect.
+    app.get('/@vite/client', async (_req, res, next) => {
+      try {
+        const result = await vite.transformRequest('/@vite/client');
+        if (!result) {
+          next();
+          return;
+        }
+        const code = result.code.replace(
+          'transport.connect(createHMRHandler(handleMessage));',
+          '/* HMR WebSocket disabled in middleware mode */'
+        );
+        res.setHeader('Cache-Control', 'no-cache');
+        res.type('application/javascript').send(code);
+      } catch (err) {
+        next(err);
+      }
     });
     app.use(vite.middlewares);
   } else {

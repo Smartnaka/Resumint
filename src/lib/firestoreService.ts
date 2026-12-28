@@ -136,14 +136,34 @@ export async function createResume(resume: ResumeDocument, ownerId: string): Pro
 export async function saveResume(resume: ResumeDocument, ownerId: string): Promise<ResumeDocument> {
   const clean = sanitizeResumePayload(resume, ownerId);
   const path = `resumes/${clean.id}`;
+  const ref = doc(db, 'resumes', clean.id);
   const { id: _id, ownerId: _ownerId, createdAt: _createdAt, updatedAt: _updatedAt, ...mutableFields } = clean;
   try {
-    await updateDoc(doc(db, 'resumes', clean.id), {
+    await updateDoc(ref, {
       ...mutableFields,
       updatedAt: serverTimestamp(),
     });
     return clean;
   } catch (error) {
+    const code =
+      error && typeof error === 'object' && 'code' in error
+        ? String((error as { code?: unknown }).code || '')
+        : '';
+    if (code === 'not-found' || code === 'permission-denied') {
+      try {
+        const snap = await getDoc(ref);
+        if (!snap.exists()) {
+          await setDoc(ref, {
+            ...clean,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          return clean;
+        }
+      } catch {
+        // Fall through to report original update failure with full context
+      }
+    }
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
