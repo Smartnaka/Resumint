@@ -57,6 +57,7 @@ export function EditorPage({
   const [mobileTab, setMobileTab] = useState<'edit' | 'preview' | 'style'>('edit');
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'unsaved' | 'error'>('saved');
   const [exportOpen, setExportOpen] = useState(false);
+  const [exportingDocx, setExportingDocx] = useState(false);
   const [zoom, setZoom] = useState(0.76);
 
   // Undo / Redo stacks
@@ -377,19 +378,23 @@ export function EditorPage({
                   </button>
                   <button
                     type="button"
+                    disabled={exportingDocx}
                     onClick={async () => {
                       setExportOpen(false);
+                      setExportingDocx(true);
                       try {
                         await exportResumeToDocx(resume);
-                        showToast('DOCX download started.', 'success');
+                        showToast('Word (.docx) download started.', 'success');
                       } catch {
-                        showToast('Could not generate DOCX file.', 'error');
+                        showToast('Could not generate Word (.docx) file.', 'error');
+                      } finally {
+                        setExportingDocx(false);
                       }
                     }}
-                    className="w-full px-3 py-2 text-left text-slate-800 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                    className="w-full px-3 py-2 text-left text-slate-800 hover:bg-slate-50 disabled:opacity-60 flex items-center gap-2 cursor-pointer"
                   >
                     <FileText className="w-3.5 h-3.5 text-slate-500" />
-                    <span>Download Word (.docx)</span>
+                    <span>{exportingDocx ? 'Exporting Word…' : 'Download Word (.docx)'}</span>
                   </button>
                 </div>
               </>

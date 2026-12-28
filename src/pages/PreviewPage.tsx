@@ -19,6 +19,7 @@ export function PreviewPage({ resumeId, navigate }: PreviewPageProps) {
   const [resume, setResume] = useState<ResumeDocument | null>(null);
   const [loading, setLoading] = useState(true);
   const [zoom, setZoom] = useState(0.9);
+  const [exportingDocx, setExportingDocx] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -56,6 +57,19 @@ export function PreviewPage({ resumeId, navigate }: PreviewPageProps) {
       showToast(`Switched template to ${TEMPLATES.find((t) => t.id === templateId)?.name}.`, 'success');
     } catch {
       showToast('Could not save template change.', 'error');
+    }
+  };
+
+  const handleExportDocx = async () => {
+    if (!resume || exportingDocx) return;
+    setExportingDocx(true);
+    try {
+      await exportResumeToDocx(resume);
+      showToast('Word (.docx) download started.', 'success');
+    } catch {
+      showToast('Could not export Word (.docx) file.', 'error');
+    } finally {
+      setExportingDocx(false);
     }
   };
 
@@ -105,25 +119,21 @@ export function PreviewPage({ resumeId, navigate }: PreviewPageProps) {
           <button
             type="button"
             onClick={() => triggerPrintPdf()}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+            className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded hover:bg-slate-50 cursor-pointer whitespace-nowrap"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Print PDF</span>
           </button>
           <button
             type="button"
-            onClick={async () => {
-              try {
-                await exportResumeToDocx(resume);
-                showToast('DOCX downloaded.', 'success');
-              } catch {
-                showToast('Could not export DOCX.', 'error');
-              }
-            }}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+            onClick={() => void handleExportDocx()}
+            disabled={exportingDocx}
+            title="Export resume preview to Microsoft Word (.docx)"
+            aria-label="Export to Word (.docx)"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded hover:bg-slate-50 disabled:opacity-60 cursor-pointer whitespace-nowrap"
           >
             <FileText className="w-3.5 h-3.5" />
-            <span>DOCX</span>
+            <span>{exportingDocx ? 'Exporting…' : 'Export .docx'}</span>
           </button>
           <button
             type="button"
@@ -134,7 +144,8 @@ export function PreviewPage({ resumeId, navigate }: PreviewPageProps) {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0F172A] rounded hover:bg-slate-800 cursor-pointer whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Download PDF</span>
+            <span className="hidden sm:inline">Download PDF</span>
+            <span className="sm:hidden">PDF</span>
           </button>
         </div>
       </header>
