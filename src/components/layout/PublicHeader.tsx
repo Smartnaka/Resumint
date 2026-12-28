@@ -30,7 +30,7 @@ export function PublicHeader({ route, navigate }: PublicHeaderProps) {
         {/* Zone 1: Single text element brand wordmark */}
         <button
           type="button"
-          onClick={() => handleNav({ name: 'landing' })}
+          onClick={() => window.location.assign('https://resumint.cv')}
           className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
         >
           Resumint
