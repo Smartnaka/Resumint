@@ -59,7 +59,7 @@ export function AppShell({
           type="button"
           onClick={() => {
             setSidebarOpen(false);
-            navigate({ name: 'dashboard' });
+            window.location.assign('https://resumint.cv');
           }}
           className="font-display text-lg font-bold tracking-tight text-slate-900 cursor-pointer"
         >
