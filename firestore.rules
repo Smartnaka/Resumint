@@ -169,7 +169,7 @@ service cloud.firestore {
 
     function isValidResumeVersion(data, resumeId) {
       return data.keys().hasAll(['id', 'ownerId', 'resumeId', 'label', 'templateId', 'summary', 'completionScore', 'createdAt'])
-        && data.keys().hasOnly(['id', 'ownerId', 'resumeId', 'label', 'templateId', 'summary', 'completionScore', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'resumeId', 'label', 'templateId', 'summary', 'completionScore', 'snapshotJson', 'createdAt'])
         && isValidId(data.id)
         && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
         && data.resumeId is string && data.resumeId == resumeId && isValidId(data.resumeId)
@@ -177,6 +177,7 @@ service cloud.firestore {
         && isValidTemplate(data.templateId)
         && isValidOptionalString(data.summary, 4000)
         && data.completionScore is number && data.completionScore >= 0 && data.completionScore <= 100
+        && (!('snapshotJson' in data) || isValidOptionalString(data.snapshotJson, 250000))
         && data.createdAt is timestamp;
     }
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   FilePlus2,
   Pencil,
@@ -7,10 +7,12 @@ import {
   Eye,
   Type,
   LayoutTemplate,
+  Search,
+  X,
 } from 'lucide-react';
-import type { AppRoute, ResumeDocument } from '../types/resume';
+import type { AppRoute, ResumeDocument, TemplateId } from '../types/resume';
 import { useAuth } from '../context/AuthContext';
-import { formatRelativeDate, getTemplateMeta } from '../lib/resumeUtils';
+import { formatRelativeDate, getTemplateMeta, TEMPLATES } from '../lib/resumeUtils';
 import { ResumePreview } from '../components/resume/ResumePreview';
 import { useToast } from '../components/ui/ToastProvider';
 import {
@@ -38,6 +40,10 @@ export function DashboardPage({
   const { showToast, confirm } = useToast();
   const [renaming, setRenaming] = useState<{ resume: ResumeDocument; title: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState<'all' | 'master' | 'tailored'>('all');
+  const [templateFilter, setTemplateFilter] = useState<'all' | TemplateId>('all');
+  const [sortBy, setSortBy] = useState<'updated' | 'completion' | 'name'>('updated');
 
   const avgCompletion =
     resumes.length > 0
@@ -47,6 +53,73 @@ export function DashboardPage({
       : 0;
   const tailoredCount = resumes.filter((r) => r.isTailored).length;
   const firstName = (profile?.displayName || user?.displayName || 'there').split(' ')[0];
+
+  const hasActiveFilters =
+    searchQuery.trim().length > 0 ||
+    typeFilter !== 'all' ||
+    templateFilter !== 'all' ||
+    sortBy !== 'updated';
+
+  const clearFilters = () => {
+    setSearchQuery('');
+    setTypeFilter('all');
+    setTemplateFilter('all');
+    setSortBy('updated');
+  };
+
+  const filteredResumes = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const toMs = (v: unknown) => {
+      if (
+        v &&
+        typeof v === 'object' &&
+        'toMillis' in v &&
+        typeof (v as { toMillis: () => number }).toMillis === 'function'
+      ) {
+        return (v as { toMillis: () => number }).toMillis();
+      }
+      if (v instanceof Date) return v.getTime();
+      if (typeof v === 'string' || typeof v === 'number') {
+        const parsed = new Date(v).getTime();
+        return Number.isNaN(parsed) ? 0 : parsed;
+      }
+      return 0;
+    };
+
+    const list = resumes.filter((r) => {
+      if (typeFilter === 'master' && r.isTailored) return false;
+      if (typeFilter === 'tailored' && !r.isTailored) return false;
+      if (templateFilter !== 'all' && r.templateId !== templateFilter) return false;
+      if (q) {
+        const tplName = getTemplateMeta(r.templateId).name.toLowerCase();
+        const haystack = [
+          r.title,
+          r.targetRole,
+          r.tailoredForCompany,
+          tplName,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const sorted = [...list];
+    sorted.sort((a, b) => {
+      if (sortBy === 'completion') {
+        return (b.completionScore || 0) - (a.completionScore || 0);
+      }
+      if (sortBy === 'name') {
+        return (a.title || '').localeCompare(b.title || '', undefined, {
+          sensitivity: 'base',
+        });
+      }
+      return toMs(b.updatedAt) - toMs(a.updatedAt);
+    });
+    return sorted;
+  }, [resumes, searchQuery, typeFilter, templateFilter, sortBy]);
 
   const handleDuplicate = async (r: ResumeDocument) => {
     if (!user) return;
@@ -164,6 +237,102 @@ export function DashboardPage({
           </button>
         </div>
 
+        {!loading && resumes.length > 0 && (
+          <div className="mb-5 flex flex-col lg:flex-row lg:items-center gap-3">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search by title, role, company, or template…"
+                aria-label="Search resumes"
+                className="w-full pl-9 pr-8 py-2 text-sm bg-white border border-slate-200 rounded-md text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#1E3A8A]"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div
+                className="inline-flex bg-white border border-slate-200 rounded-md p-0.5"
+                role="group"
+                aria-label="Filter by resume type"
+              >
+                {(
+                  [
+                    ['all', 'All'],
+                    ['master', 'Master'],
+                    ['tailored', 'Tailored'],
+                  ] as const
+                ).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setTypeFilter(val)}
+                    className={`px-3 py-1.5 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
+                      typeFilter === val
+                        ? 'bg-[#0F172A] text-white'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <select
+                value={templateFilter}
+                onChange={(e) => setTemplateFilter(e.target.value as 'all' | TemplateId)}
+                aria-label="Filter by template"
+                className="px-3 py-2 text-xs font-medium bg-white border border-slate-200 rounded-md text-slate-700 focus:outline-none focus:border-[#1E3A8A] cursor-pointer"
+              >
+                <option value="all">All templates</option>
+                {TEMPLATES.map((tpl) => (
+                  <option key={tpl.id} value={tpl.id}>
+                    {tpl.name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as 'updated' | 'completion' | 'name')}
+                aria-label="Sort resumes"
+                className="px-3 py-2 text-xs font-medium bg-white border border-slate-200 rounded-md text-slate-700 focus:outline-none focus:border-[#1E3A8A] cursor-pointer"
+              >
+                <option value="updated">Recently updated</option>
+                <option value="completion">Highest completion</option>
+                <option value="name">Name (A–Z)</option>
+              </select>
+            </div>
+          </div>
+        )}
+
+        {!loading && resumes.length > 0 && hasActiveFilters && (
+          <div className="mb-4 flex items-center justify-between text-xs text-slate-500">
+            <span className="tabular-nums">
+              Showing {filteredResumes.length} of {resumes.length}{' '}
+              {resumes.length === 1 ? 'resume' : 'resumes'}
+            </span>
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="font-medium text-[#1E3A8A] hover:underline underline-offset-4 cursor-pointer"
+            >
+              Clear filters
+            </button>
+          </div>
+        )}
+
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[1, 2, 3].map((i) => (
@@ -203,9 +372,23 @@ export function DashboardPage({
               </button>
             </div>
           </div>
+        ) : filteredResumes.length === 0 ? (
+          <div className="bg-white border border-dashed border-slate-300 rounded-lg py-14 px-6 text-center">
+            <h4 className="text-base font-semibold text-slate-900">No matching resumes</h4>
+            <p className="mt-1.5 text-sm text-slate-600 max-w-sm mx-auto">
+              No resumes match your current search or filter settings.
+            </p>
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="mt-5 px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:border-slate-300 cursor-pointer"
+            >
+              Clear filters
+            </button>
+          </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {resumes.map((r) => {
+            {filteredResumes.map((r) => {
               const tpl = getTemplateMeta(r.templateId);
               const isBusy = busyId === r.id;
               return (

@@ -197,21 +197,26 @@ export async function saveResumeVersion(
 ): Promise<ResumeVersion> {
   const versionId = createId('ver');
   const path = `resumes/${resume.id}/versions/${versionId}`;
+  const clean = sanitizeResumePayload(resume, ownerId);
+  const { createdAt: _createdAt, updatedAt: _updatedAt, ...snapshotObj } = clean;
+  const serializedSnapshot = JSON.stringify(snapshotObj);
+  const snapshotJson = serializedSnapshot.length <= 240000 ? serializedSnapshot : '';
   const payload: ResumeVersion = {
     id: versionId,
     ownerId,
     resumeId: resume.id,
-    label: label.slice(0, 120) || 'Manual Snapshot',
-    templateId: resume.templateId,
-    summary: resume.summary.slice(0, 4000),
-    completionScore: resume.completionScore,
+    label: label.trim().slice(0, 120) || 'Manual Snapshot',
+    templateId: clean.templateId,
+    summary: clean.summary.slice(0, 4000),
+    completionScore: clean.completionScore,
+    snapshotJson,
   };
   try {
     await setDoc(doc(db, 'resumes', resume.id, 'versions', versionId), {
       ...payload,
       createdAt: serverTimestamp(),
     });
-    return payload;
+    return { ...payload, createdAt: new Date() };
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
   }
@@ -223,12 +228,30 @@ export async function listResumeVersions(resumeId: string, ownerId: string): Pro
     const q = query(
       collection(db, 'resumes', resumeId, 'versions'),
       where('ownerId', '==', ownerId),
-      limit(20)
+      limit(25)
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => d.data() as ResumeVersion);
+    const items = snap.docs.map((d) => d.data() as ResumeVersion);
+    const toMs = (v: unknown) => {
+      if (v && typeof v === 'object' && 'toMillis' in v && typeof (v as { toMillis: () => number }).toMillis === 'function') {
+        return (v as { toMillis: () => number }).toMillis();
+      }
+      if (v instanceof Date) return v.getTime();
+      return 0;
+    };
+    items.sort((a, b) => toMs(b.createdAt) - toMs(a.createdAt));
+    return items;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function deleteResumeVersion(resumeId: string, versionId: string): Promise<void> {
+  const path = `resumes/${resumeId}/versions/${versionId}`;
+  try {
+    await deleteDoc(doc(db, 'resumes', resumeId, 'versions', versionId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 

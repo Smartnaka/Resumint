@@ -205,6 +205,11 @@
         "completionScore": {
           "type": "number"
         },
+        "snapshotJson": {
+          "type": "string",
+          "maxLength": 250000,
+          "description": "Serialized full resume state for one-click restore"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"

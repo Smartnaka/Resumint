@@ -163,6 +163,7 @@ export interface ResumeVersion {
   templateId: TemplateId;
   summary: string;
   completionScore: number;
+  snapshotJson?: string;
   createdAt?: unknown;
 }
 
