@@ -26,6 +26,12 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { listUserResumes } from './lib/firestoreService';
 import { applyRouteSeo } from './lib/seo';
 
+// Vercel builds this same repository twice with different VITE_APP_MODE values.
+// The marketing deployment serves public pages; the app deployment serves the workspace.
+const IS_MARKETING_SITE = import.meta.env.VITE_APP_MODE === 'marketing';
+const APP_ORIGIN = import.meta.env.VITE_APP_ORIGIN || 'https://app.resumint.cv';
+const MARKETING_ROUTES = new Set(['landing', 'features', 'templates']);
+
 function parsePathToRoute(pathname: string): AppRoute {
   const clean = pathname.replace(/\/+$/, '') || '/';
   if (clean === '/') return { name: 'landing' };
@@ -87,6 +93,14 @@ function ResumintRouter() {
 
   const navigate = useCallback((next: AppRoute) => {
     const targetPath = routeToPath(next);
+
+    // Keep public marketing pages on resumint.cv and move account/workspace
+    // actions to app.resumint.cv without relying on cross-project rewrites.
+    if (IS_MARKETING_SITE && !MARKETING_ROUTES.has(next.name)) {
+      const appUrl = new URL(targetPath, APP_ORIGIN);
+      window.location.assign(appUrl.toString());
+      return;
+    }
     if (window.location.pathname !== targetPath) {
       window.history.pushState({}, '', targetPath);
     }
@@ -147,6 +161,20 @@ function ResumintRouter() {
       setResumes([]);
     }
   }, [authReady, user, refreshResumes]);
+
+  // Keep each hostname focused on its own part of the product.
+  useEffect(() => {
+    if (!authReady) return;
+
+    if (IS_MARKETING_SITE && !MARKETING_ROUTES.has(route.name)) {
+      navigate(route);
+      return;
+    }
+
+    if (!IS_MARKETING_SITE && (route.name === 'landing' || route.name === 'features')) {
+      navigate(user ? { name: 'dashboard' } : { name: 'login' });
+    }
+  }, [authReady, route, user, navigate]);
 
   // Redirect protected routes to Login when unauthenticated
   useEffect(() => {
@@ -221,7 +249,7 @@ function ResumintRouter() {
   }
 
   if (route.name === 'templates') {
-    if (user) {
+    if (user && !IS_MARKETING_SITE) {
       return (
         <AppShell
           route={route}
