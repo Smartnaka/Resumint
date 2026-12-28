@@ -5,10 +5,17 @@ import { TEMPLATES, getSampleResume } from '../lib/resumeUtils';
 import { ResumePreview } from '../components/resume/ResumePreview';
 import { useAuth } from '../context/AuthContext';
 
-const HERO_IMG = '/src/assets/images/hero_workspace_desk_1798398889660.jpg';
+const HERO_IMG = '/src/assets/images/hero_studio_backdrop_1798446976281.jpg';
 const ATS_IMG = '/src/assets/images/feature_ats_editorial_1798398889530.jpg';
 const AVATAR_CLAIRE = '/src/assets/images/avatar_claire_1798398890135.jpg';
 const AVATAR_MARCUS = '/src/assets/images/avatar_marcus_1798398890263.jpg';
+
+const HERO_TEMPLATES: Array<{ id: TemplateId; label: string }> = [
+  { id: 'modern', label: 'Modern' },
+  { id: 'executive', label: 'Executive' },
+  { id: 'technical', label: 'Technical' },
+  { id: 'minimalist', label: 'Minimalist' },
+];
 
 const FAQS = [
   {
@@ -41,8 +48,14 @@ interface LandingPageProps {
 export function LandingPage({ navigate, onSelectTemplate }: LandingPageProps) {
   const { user } = useAuth();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [heroTemplate, setHeroTemplate] = useState<TemplateId>('modern');
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [atsImgFailed, setAtsImgFailed] = useState(false);
+
+  const heroSample = getSampleResume(heroTemplate);
+  const secondaryTemplateId: TemplateId =
+    heroTemplate === 'executive' ? 'modern' : 'executive';
+  const secondarySample = getSampleResume(secondaryTemplateId);
 
   const primaryAction = () => navigate(user ? { name: 'new' } : { name: 'register' });
 
@@ -83,21 +96,86 @@ export function LandingPage({ navigate, onSelectTemplate }: LandingPageProps) {
             </p>
           </div>
 
-          <div className="lg:col-span-6">
-            <div className="h-full min-h-[280px] sm:min-h-[360px] rounded-lg overflow-hidden border border-slate-200 bg-slate-100">
+          <div className="lg:col-span-6 flex flex-col">
+            <div className="relative h-[370px] sm:h-[430px] lg:h-[455px] rounded-xl overflow-hidden border border-slate-200 bg-slate-200">
               {!heroImgFailed ? (
                 <img
                   src={HERO_IMG}
-                  alt="Printed crisp resume sheets beside a minimalist laptop on a cool stone desk"
+                  alt="Minimalist architectural studio desk with natural morning light, laptop edge, matte black fountain pen, and navy linen folio"
                   referrerPolicy="no-referrer"
                   onError={() => setHeroImgFailed(true)}
-                  className="w-full h-full object-cover"
+                  className="absolute inset-0 w-full h-full object-cover"
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center p-8 text-slate-500 text-sm">
-                  Clean editorial resume workspace preview
-                </div>
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-gradient-to-br from-slate-100 via-slate-200 to-slate-300"
+                />
               )}
+
+              {/* Subtle edge vignette so crisp printed resume sheets stand out naturally */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-900/20 via-slate-900/5 to-transparent"
+              />
+
+              {/* Layered resume sheets anchored on the sunlit desk */}
+              <div className="relative h-full w-full flex items-start justify-center pt-6 sm:pt-8 px-4 sm:px-6 overflow-hidden">
+                {/* Secondary offset sheet behind for print depth */}
+                <div
+                  aria-hidden="true"
+                  className="hidden sm:block pointer-events-none select-none absolute top-11 left-1/2 -translate-x-[68%] -rotate-[5deg] origin-top rounded-[2px] opacity-95 shadow-[0_18px_40px_-14px_rgba(15,23,42,0.28)]"
+                >
+                  <ResumePreview resume={secondarySample} scale={0.36} />
+                </div>
+
+                {/* Primary interactive resume sheet */}
+                <button
+                  type="button"
+                  onClick={() => onSelectTemplate(heroTemplate)}
+                  aria-label={`Open ${heroTemplate} resume template`}
+                  className="group relative z-10 text-left rounded-[2px] bg-white shadow-[0_24px_54px_-14px_rgba(15,23,42,0.36),0_6px_16px_-4px_rgba(15,23,42,0.14)] ring-1 ring-slate-900/5 transition-transform duration-200 ease-out hover:-translate-y-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1E3A8A]"
+                >
+                  <div className="hidden sm:block pointer-events-none">
+                    <ResumePreview resume={heroSample} scale={0.44} />
+                  </div>
+                  <div className="sm:hidden pointer-events-none">
+                    <ResumePreview resume={heroSample} scale={0.36} />
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            {/* Clean interactive template switcher bar */}
+            <div className="mt-3.5 flex items-end justify-between gap-4 border-b border-slate-200/80">
+              <div className="flex items-center gap-4 overflow-x-auto" role="tablist" aria-label="Preview template style">
+                {HERO_TEMPLATES.map((tpl) => {
+                  const active = heroTemplate === tpl.id;
+                  return (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setHeroTemplate(tpl.id)}
+                      className={`text-xs font-medium pb-2.5 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        active
+                          ? 'text-slate-900 border-[#0F172A]'
+                          : 'text-slate-500 border-transparent hover:text-slate-800'
+                      }`}
+                    >
+                      {tpl.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={() => onSelectTemplate(heroTemplate)}
+                className="text-xs font-medium pb-2.5 text-[#1E3A8A] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Use layout
+              </button>
             </div>
           </div>
         </div>
