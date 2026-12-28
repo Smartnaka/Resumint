@@ -30,6 +30,7 @@ import { applyRouteSeo } from './lib/seo';
 // The marketing deployment serves public pages; the app deployment serves the workspace.
 const IS_MARKETING_SITE = import.meta.env.VITE_APP_MODE === 'marketing';
 const APP_ORIGIN = import.meta.env.VITE_APP_ORIGIN || 'https://app.resumint.cv';
+const MARKETING_ORIGIN = import.meta.env.VITE_MARKETING_ORIGIN || 'https://resumint.cv';
 const MARKETING_ROUTES = new Set(['landing', 'features', 'templates']);
 
 function parsePathToRoute(pathname: string): AppRoute {
@@ -101,6 +102,15 @@ function ResumintRouter() {
       window.location.assign(appUrl.toString());
       return;
     }
+
+    // Public-site navigation from the app (logo, Back to home, Features, sign-out).
+    // Keep the workspace's Templates route inside the app.
+    if (!IS_MARKETING_SITE && (next.name === 'landing' || next.name === 'features')) {
+      const marketingUrl = new URL(next.name === 'landing' ? '/' : targetPath, MARKETING_ORIGIN);
+      window.location.assign(marketingUrl.toString());
+      return;
+    }
+
     if (window.location.pathname !== targetPath) {
       window.history.pushState({}, '', targetPath);
     }
@@ -172,7 +182,7 @@ function ResumintRouter() {
     }
 
     if (!IS_MARKETING_SITE && (route.name === 'landing' || route.name === 'features')) {
-      navigate(user ? { name: 'dashboard' } : { name: 'login' });
+      navigate(route);
     }
   }, [authReady, route, user, navigate]);
 
